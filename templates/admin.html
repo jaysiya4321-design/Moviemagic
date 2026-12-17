@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+{% block title %}Admin Console | Movie Magic{% endblock %}
+
+{% block head_extra %}
+<style>
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .kpi-val {
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: var(--gold);
+  }
+  .admin-forms {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 1.75rem;
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.7rem 0.65rem;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.25rem;">
+  <div>
+    <h1 style="font-size:1.75rem;">Admin Operations Console</h1>
+    <p style="color:var(--text-muted);">Manage DynamoDB movies, showtimes, bookings, and Amazon SNS broadcasts.</p>
+  </div>
+  <form method="POST" action="{{ url_for('admin_seed_data') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <button type="submit" class="btn btn-primary btn-sm">Seed Sample Movies &amp; Showtimes</button>
+  </form>
+</div>
+
+<div class="kpi-grid">
+  <div class="card">
+    <small style="color:var(--text-muted);">Confirmed Revenue</small>
+    <div class="kpi-val">${{ "%.2f"|format(total_revenue) }}</div>
+  </div>
+  <div class="card">
+    <small style="color:var(--text-muted);">Tickets Sold</small>
+    <div class="kpi-val">{{ seats_sold }}</div>
+  </div>
+  <div class="card">
+    <small style="color:var(--text-muted);">Movies in Catalog</small>
+    <div class="kpi-val">{{ movies|length }}</div>
+  </div>
+  <div class="card">
+    <small style="color:var(--text-muted);">Active Showtimes</small>
+    <div class="kpi-val">{{ showtimes|length }}</div>
+  </div>
+</div>
+
+<div class="admin-forms">
+  <section class="card">
+    <h2 style="font-size:1.2rem; margin-bottom:1rem;">Add New Movie</h2>
+    <form method="POST" action="{{ url_for('admin_add_movie') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="form-group">
+        <label for="m_title">Movie Title</label>
+        <input type="text" id="m_title" name="title" required placeholder="Quantum Dawn" />
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+        <div class="form-group">
+          <label for="m_genre">Genre</label>
+          <select id="m_genre" name="genre">
+            {% for g in genres %}
+              <option value="{{ g }}">{{ g }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="m_lang">Language</label>
+          <input type="text" id="m_lang" name="language" value="English" required />
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.65rem;">
+        <div class="form-group">
+          <label for="m_dur">Duration (min)</label>
+          <input type="number" id="m_dur" name="duration_mins" value="130" min="30" required />
+        </div>
+        <div class="form-group">
+          <label for="m_price">Base Price ($)</label>
+          <input type="number" id="m_price" name="base_price" value="12.50" step="0.50" min="1" required />
+        </div>
+        <div class="form-group">
+          <label for="m_rating">Rating</label>
+          <input type="text" id="m_rating" name="rating" value="PG-13" required />
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.65rem;">
+        <div class="form-group">
+          <label for="m_imdb">IMDb Score</label>
+          <input type="text" id="m_imdb" name="imdb_score" value="8.3" />
+        </div>
+        <div class="form-group">
+          <label for="m_status">Status</label>
+          <select id="m_status" name="status">
+            <option value="NOW_SHOWING">NOW_SHOWING</option>
+            <option value="UPCOMING">UPCOMING</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="m_theme">Poster Theme</label>
+          <select id="m_theme" name="poster_theme">
+            {% for t in themes %}
+              <option value="{{ t }}">{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="m_cast">Cast</label>
+        <input type="text" id="m_cast" name="cast" placeholder="Actor A, Actor B" />
+      </div>
+      <div class="form-group">
+        <label for="m_desc">Synopsis</label>
+        <textarea id="m_desc" name="description" rows="2" required placeholder="Short movie storyline..."></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Save Movie to DynamoDB</button>
+    </form>
+  </section>
+
+  <div style="display:flex; flex-direction:column; gap:1.25rem;">
+    <section class="card">
+      <h2 style="font-size:1.2rem; margin-bottom:1rem;">Schedule Showtime</h2>
+      <form method="POST" action="{{ url_for('admin_add_showtime') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+          <div class="form-group">
+            <label for="s_movie">Movie</label>
+            <select id="s_movie" name="movie_id" required>
+              {% for m in movies %}
+                <option value="{{ m.movie_id }}">{{ m.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="s_city">City</label>
+            <select id="s_city" name="city" required>
+              {% for c in cities %}
+                <option value="{{ c }}">{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+          <div class="form-group">
+            <label for="s_theater">Theater</label>
+            <input type="text" id="s_theater" name="theater_name" value="Movie Magic Grand IMAX" required />
+          </div>
+          <div class="form-group">
+            <label for="s_screen">Screen</label>
+            <input type="text" id="s_screen" name="screen_name" value="Screen 1" required />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+          <div class="form-group">
+            <label for="s_date">Show Date</label>
+            <input type="date" id="s_date" name="show_date" value="{{ today_date }}" required />
+          </div>
+          <div class="form-group">
+            <label for="s_time">Show Time</label>
+            <input type="time" id="s_time" name="show_time" value="19:00" required />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+          <div class="form-group">
+            <label for="s_fmt">Format</label>
+            <select id="s_fmt" name="format_name">
+              <option value="2D">2D</option>
+              <option value="3D">3D (+$3.00)</option>
+              <option value="IMAX">IMAX (+$6.00)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="s_price">Override Price (Optional)</label>
+            <input type="number" id="s_price" name="base_price" step="0.50" placeholder="Default movie price" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Create Showtime</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2 style="font-size:1.2rem; margin-bottom:0.4rem;">Amazon SNS Announcement</h2>
+      <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:0.9rem;">
+        Status: {% if sns_configured %}<span style="color:#6ee7b7;">Topic Configured</span>{% else %}<span style="color:#fcd34d;">SNS_TOPIC_ARN not set</span>{% endif %}
+      </p>
+      <form method="POST" action="{{ url_for('admin_sns_broadcast') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="form-group">
+          <label for="sns_subj">Subject</label>
+          <input type="text" id="sns_subj" name="subject" required placeholder="Weekend IMAX Early-Bird Deal!" />
+        </div>
+        <div class="form-group">
+          <label for="sns_msg">Message</label>
+          <textarea id="sns_msg" name="message" rows="2" required placeholder="Book morning shows before noon for 15% off!"></textarea>
+        </div>
+        <button type="submit" class="btn btn-secondary" style="width:100%;">Publish to SNS Topic</button>
+      </form>
+    </section>
+  </div>
+</div>
+
+<section class="card" style="margin-bottom:1.5rem;">
+  <h2 style="font-size:1.2rem; margin-bottom:0.8rem;">Movies ({{ movies|length }})</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Genre</th>
+          <th>Status</th>
+          <th>Base Price</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in movies %}
+          <tr>
+            <td><strong>{{ m.title }}</strong><br /><small style="color:var(--text-muted);">{{ m.movie_id }}</small></td>
+            <td>{{ m.genre }} &middot; {{ m.language }}</td>
+            <td><span class="pill">{{ m.status }}</span></td>
+            <td>${{ "%.2f"|format(m.base_price_float) }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('admin_delete_movie', movie_id=m.movie_id) }}" onsubmit="return confirm('Delete {{ m.title }} and its showtimes?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card" style="margin-bottom:1.5rem;">
+  <h2 style="font-size:1.2rem; margin-bottom:0.8rem;">Showtimes ({{ showtimes|length }})</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Movie</th>
+          <th>Theater &amp; Screen</th>
+          <th>Date &amp; Time</th>
+          <th>Format</th>
+          <th>Occupancy</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for st in showtimes %}
+          <tr>
+            <td><strong>{{ st.movie_title }}</strong></td>
+            <td>{{ st.city | default('New York') }} &middot; {{ st.theater_name }}<br /><small style="color:var(--text-muted);">{{ st.screen_name }}</small></td>
+            <td>{{ st.show_date }} {{ st.show_time }}</td>
+            <td>{{ st.format_name }}</td>
+            <td>{{ st.booked_seats|length }} / 60 ({{ st.crowd.label }})</td>
+            <td>
+              <form method="POST" action="{{ url_for('admin_delete_showtime', showtime_id=st.showtime_id) }}" onsubmit="return confirm('Delete showtime {{ st.showtime_id }}?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2 style="font-size:1.2rem; margin-bottom:0.8rem;">Recent Bookings (Latest {{ bookings|length }})</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Booking ID</th>
+          <th>Customer</th>
+          <th>Movie &amp; Show</th>
+          <th>Seats</th>
+          <th>Total</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in bookings %}
+          <tr>
+            <td><code>{{ b.booking_id }}</code></td>
+            <td>{{ b.user_name }}<br /><small style="color:var(--text-muted);">{{ b.user_email }}</small></td>
+            <td>{{ b.movie_title }}<br /><small style="color:var(--text-muted);">{{ b.city | default('New York') }} &middot; {{ b.show_date }} {{ b.show_time }}</small></td>
+            <td>{{ b.seats | join(', ') }}</td>
+            <td>${{ "%.2f"|format(b.total_amount_float) }}</td>
+            <td>
+              <span class="pill {% if b.booking_status == 'CONFIRMED' %}pill-emerald{% else %}pill-crimson{% endif %}">
+                {{ b.booking_status }}
+              </span>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

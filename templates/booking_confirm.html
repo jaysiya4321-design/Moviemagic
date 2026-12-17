@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}E-Ticket {{ booking.booking_id }} | Movie Magic{% endblock %}
+
+{% block head_extra %}
+<style>
+  .ticket-wrap {
+    max-width: 720px;
+    margin: 1rem auto;
+  }
+
+  .ticket-card {
+    background: linear-gradient(160deg, #161f33 0%, #0f172a 100%);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .ticket-header {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(49, 46, 129, 0.5));
+    padding: 1.5rem 1.75rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    border-bottom: 1px dashed rgba(148, 163, 184, 0.35);
+  }
+
+  .ticket-body {
+    padding: 1.75rem;
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 1.5rem;
+    align-items: center;
+  }
+
+  .ticket-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+  }
+
+  .ticket-field small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .ticket-field strong {
+    font-size: 1rem;
+  }
+
+  .qr-box {
+    background: #ffffff;
+    color: #090d16;
+    border-radius: 12px;
+    padding: 1rem;
+    text-align: center;
+  }
+
+  @media (max-width: 680px) {
+    .ticket-body {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media print {
+    header, footer, .no-print {
+      display: none !important;
+    }
+    body {
+      background: #ffffff;
+      color: #000000;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ticket-wrap">
+  <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
+    <a href="{{ url_for('my_bookings') }}" class="btn btn-secondary btn-sm">&larr; My Bookings</a>
+    <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">Print E-Ticket</button>
+  </div>
+
+  {% if sns_result %}
+    <div class="flash {% if sns_result.status == 'sent' %}flash-success{% elif sns_result.status == 'skipped' %}flash-info{% else %}flash-warning{% endif %} no-print" style="margin-bottom:1rem;">
+      <div>
+        <strong>Amazon SNS Status ({{ sns_result.status|upper }}):</strong> {{ sns_result.detail }}
+      </div>
+    </div>
+  {% endif %}
+
+  <article class="ticket-card">
+    <div class="ticket-header">
+      <div>
+        <span class="pill {% if booking.booking_status == 'CONFIRMED' %}pill-emerald{% else %}pill-crimson{% endif %}">
+          {{ booking.booking_status }}
+        </span>
+        <h1 style="font-size:1.55rem; margin-top:0.45rem;">{{ booking.movie_title }}</h1>
+        <small style="color:#cbd5e1;">{{ booking.city | default('New York') }} &middot; {{ booking.theater_name }} &middot; {{ booking.screen_name }} ({{ booking.format_name }})</small>
+      </div>
+      <div style="text-align:right;">
+        <small style="color:var(--text-muted); display:block;">Booking Reference</small>
+        <strong style="font-size:1.15rem; color:var(--gold);">{{ booking.booking_id }}</strong>
+      </div>
+    </div>
+
+    <div class="ticket-body">
+      <div>
+        <div class="ticket-grid">
+          <div class="ticket-field">
+            <small>Date &amp; Time</small>
+            <strong>{{ booking.show_date }} &middot; {{ booking.show_time }}</strong>
+          </div>
+          <div class="ticket-field">
+            <small>Guest</small>
+            <strong>{{ booking.user_name }}</strong>
+          </div>
+          <div class="ticket-field">
+            <small>Seats ({{ booking.seat_count }})</small>
+            <strong style="color:var(--gold);">{{ booking.seats | join(', ') }}</strong>
+          </div>
+          <div class="ticket-field">
+            <small>Pricing Tier</small>
+            <strong>{{ booking.pricing_tier_label }}</strong>
+          </div>
+          <div class="ticket-field">
+            <small>Ticket Subtotal</small>
+            <strong>${{ "%.2f"|format(booking.subtotal_float) }}</strong>
+          </div>
+          <div class="ticket-field">
+            <small>Convenience Fee</small>
+            <strong>${{ "%.2f"|format(booking.convenience_fee_float) }}</strong>
+          </div>
+        </div>
+
+        <div style="margin-top:1.25rem; padding-top:1rem; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:var(--text-muted);">Total Amount Paid</span>
+          <strong style="font-size:1.4rem; color:var(--gold);">${{ "%.2f"|format(booking.total_amount_float) }}</strong>
+        </div>
+      </div>
+
+      <div class="qr-box">
+        <svg viewBox="0 0 120 120" width="130" height="130" role="img" aria-label="Digital Ticket Pass Code">
+          <rect x="0" y="0" width="120" height="120" fill="#ffffff" />
+          <rect x="8" y="8" width="28" height="28" fill="none" stroke="#090d16" stroke-width="5" />
+          <rect x="16" y="16" width="12" height="12" fill="#090d16" />
+          <rect x="84" y="8" width="28" height="28" fill="none" stroke="#090d16" stroke-width="5" />
+          <rect x="92" y="16" width="12" height="12" fill="#090d16" />
+          <rect x="8" y="84" width="28" height="28" fill="none" stroke="#090d16" stroke-width="5" />
+          <rect x="16" y="92" width="12" height="12" fill="#090d16" />
+          <rect x="46" y="12" width="8" height="8" fill="#090d16" />
+          <rect x="62" y="12" width="12" height="8" fill="#090d16" />
+          <rect x="46" y="28" width="16" height="8" fill="#090d16" />
+          <rect x="12" y="46" width="14" height="8" fill="#090d16" />
+          <rect x="34" y="46" width="20" height="10" fill="#090d16" />
+          <rect x="62" y="44" width="14" height="14" fill="#f59e0b" />
+          <rect x="84" y="48" width="24" height="8" fill="#090d16" />
+          <rect x="12" y="64" width="22" height="10" fill="#090d16" />
+          <rect x="44" y="66" width="12" height="18" fill="#090d16" />
+          <rect x="64" y="66" width="22" height="10" fill="#090d16" />
+          <rect x="94" y="64" width="14" height="16" fill="#090d16" />
+          <rect x="46" y="92" width="18" height="10" fill="#090d16" />
+          <rect x="72" y="86" width="14" height="22" fill="#090d16" />
+          <rect x="94" y="92" width="16" height="14" fill="#090d16" />
+        </svg>
+        <div style="font-size:0.74rem; font-weight:700; margin-top:0.35rem;">{{ booking.booking_id }}</div>
+        <div style="font-size:0.7rem; color:#475569;">Scan at Cinema Gate</div>
+      </div>
+    </div>
+  </article>
+</div>
+{% endblock %}

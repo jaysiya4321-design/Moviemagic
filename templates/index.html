@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+{% block title %}Movie Magic — Now Showing & Smart Picks{% endblock %}
+
+{% block head_extra %}
+<style>
+  .hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 20px;
+    padding: 2.4rem 2rem;
+    margin-bottom: 1.8rem;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(49, 46, 129, 0.45)), #111827;
+    border: 1px solid rgba(245, 158, 11, 0.25);
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 1.5rem;
+    align-items: center;
+  }
+
+  .hero h1 {
+    font-size: clamp(1.75rem, 3.2vw, 2.6rem);
+    line-height: 1.15;
+    margin-bottom: 0.75rem;
+    letter-spacing: -0.02em;
+  }
+
+  .hero p {
+    color: #cbd5e1;
+    max-width: 56ch;
+    margin-bottom: 1.25rem;
+  }
+
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.85rem;
+  }
+
+  .stat-box {
+    background: rgba(9, 13, 22, 0.65);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+  }
+
+  .stat-box strong {
+    display: block;
+    font-size: 1.15rem;
+    color: var(--gold);
+  }
+
+  .stat-box span {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+
+  .filter-bar {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr 1fr 1fr auto;
+    gap: 0.85rem;
+    align-items: end;
+    margin-bottom: 2rem;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 1.8rem 0 1rem;
+  }
+
+  .section-header h2 {
+    font-size: 1.35rem;
+    letter-spacing: -0.01em;
+  }
+
+  .movie-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.3rem;
+  }
+
+  .movie-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+
+  .movie-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--border-strong);
+  }
+
+  .poster {
+    height: 175px;
+    padding: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+  }
+
+  .poster-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .poster-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.2;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  }
+
+  .movie-body {
+    padding: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 0.7rem;
+  }
+
+  .movie-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .movie-desc {
+    font-size: 0.9rem;
+    color: #cbd5e1;
+    flex: 1;
+  }
+
+  .movie-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+
+  @media (max-width: 860px) {
+    .hero {
+      grid-template-columns: 1fr;
+    }
+    .filter-bar {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <span class="pill" style="margin-bottom:0.75rem;">Smart Cinema Platform</span>
+    <h1>Book Smarter Seats.<br />Skip the Queue.</h1>
+    <p>
+      Real-time interactive seat maps, AI-style best-seat auto-picking, dynamic morning saver pricing, and instant Amazon SNS ticket alerts backed by DynamoDB.
+    </p>
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+      <a href="#now-showing" class="btn btn-primary">Explore Showtimes</a>
+      {% if not current_user.is_authenticated %}
+        <a href="{{ url_for('register') }}" class="btn btn-secondary">Join Movie Magic</a>
+      {% else %}
+        <a href="{{ url_for('my_bookings') }}" class="btn btn-secondary">View My Tickets</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="hero-stats">
+    <div class="stat-box">
+      <strong>Auto-Pick Seats</strong>
+      <span>Finds best center-row contiguous seats instantly</span>
+    </div>
+    <div class="stat-box">
+      <strong>Dynamic Pricing</strong>
+      <span>15% Morning Saver &amp; clear VIP/Premium tiers</span>
+    </div>
+    <div class="stat-box">
+      <strong>Atomic Locking</strong>
+      <span>DynamoDB optimistic locking prevents double-booking</span>
+    </div>
+    <div class="stat-box">
+      <strong>SNS Alerts</strong>
+      <span>Instant booking &amp; cancellation notifications</span>
+    </div>
+  </div>
+</section>
+
+{% if aws_error %}
+  <div class="card" style="border-color: rgba(239, 68, 68, 0.45); margin-bottom: 1.5rem;">
+    <h3 style="color:#fca5a5; margin-bottom:0.4rem;">AWS DynamoDB Connection Notice</h3>
+    <p style="color:#fecaca; font-size:0.94rem;">{{ aws_error }}</p>
+  </div>
+{% endif %}
+
+<form method="GET" action="{{ url_for('index') }}" class="card filter-bar">
+  <div>
+    <label for="q">Search Movies or Cast</label>
+    <input type="text" id="q" name="q" value="{{ search_q }}" placeholder="e.g. Starlight, Aria Vance, IMAX..." />
+  </div>
+  <div>
+    <label for="city">City</label>
+    <select id="city" name="city">
+      {% for c in cities %}
+        <option value="{{ c }}" {% if c == selected_city %}selected{% endif %}>{{ "All Cities" if c == "All" else c }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="genre">Genre</label>
+    <select id="genre" name="genre">
+      {% for g in genres %}
+        <option value="{{ g }}" {% if g == selected_genre %}selected{% endif %}>{{ g }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="format">Format</label>
+    <select id="format" name="format">
+      {% for f in formats %}
+        <option value="{{ f }}" {% if f == selected_format %}selected{% endif %}>{{ f }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+    <button type="submit" class="btn btn-primary">Find Shows</button>
+    {% if current_user.is_authenticated and current_user.city %}
+      <a href="{{ url_for('index', city=current_user.city) }}" class="btn btn-secondary">My City ({{ current_user.city }})</a>
+    {% endif %}
+    <a href="{{ url_for('index') }}" class="btn btn-secondary">Reset</a>
+  </div>
+</form>
+
+{% if smart_picks %}
+  <div class="section-header">
+    <h2>
+      {% if current_user.is_authenticated %}
+        Smart Picks for Your Taste ({{ fav_genre }})
+      {% else %}
+        Top Smart Picks Today
+      {% endif %}
+    </h2>
+    <span class="pill pill-sky">Personalized Recommendation</span>
+  </div>
+  <div class="movie-grid">
+    {% for movie in smart_picks %}
+      <article class="movie-card">
+        <div class="poster" style="background: {{ movie.theme_bg }};">
+          <div class="poster-top">
+            <span class="pill">{{ movie.genre }}</span>
+            <span class="pill pill-emerald">Score {{ movie.imdb_score }}</span>
+          </div>
+          <div class="poster-title">{{ movie.title }}</div>
+        </div>
+        <div class="movie-body">
+          <div class="movie-meta">
+            <span>{{ movie.language }}</span> &middot;
+            <span>{{ movie.duration_int }} mins</span> &middot;
+            <span>{{ movie.rating }}</span>
+          </div>
+          <p class="movie-desc">{{ movie.description }}</p>
+          <div class="movie-footer">
+            <div>
+              <small style="color:var(--text-muted); display:block;">From</small>
+              <strong>${{ "%.2f"|format(movie.base_price_float) }}</strong>
+            </div>
+            <a href="{{ url_for('movie_detail', movie_id=movie.movie_id, city=selected_city if selected_city != 'All' else None) }}" class="btn btn-primary btn-sm">
+              Showtimes ({{ movie.showtime_count }})
+            </a>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<div class="section-header" id="now-showing">
+  <h2>Now Showing</h2>
+  <span style="color:var(--text-muted); font-size:0.9rem;">{{ now_showing|length }} movie(s)</span>
+</div>
+
+{% if now_showing %}
+  <div class="movie-grid">
+    {% for movie in now_showing %}
+      <article class="movie-card">
+        <div class="poster" style="background: {{ movie.theme_bg }};">
+          <div class="poster-top">
+            <span class="pill">{{ movie.genre }}</span>
+            <span class="pill pill-sky">{{ movie.rating }}</span>
+          </div>
+          <div class="poster-title">{{ movie.title }}</div>
+        </div>
+        <div class="movie-body">
+          <div class="movie-meta">
+            <span>{{ movie.language }}</span> &middot;
+            <span>{{ movie.duration_int }} mins</span> &middot;
+            <span>IMDb {{ movie.imdb_score }}</span>
+          </div>
+          <p class="movie-desc">{{ movie.description }}</p>
+          <div class="movie-footer">
+            <div>
+              <small style="color:var(--text-muted); display:block;">Base Ticket</small>
+              <strong>${{ "%.2f"|format(movie.base_price_float) }}</strong>
+            </div>
+            <a href="{{ url_for('movie_detail', movie_id=movie.movie_id, city=selected_city if selected_city != 'All' else None) }}" class="btn btn-primary btn-sm">
+              Book Tickets ({{ movie.showtime_count }})
+            </a>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card">
+    <p style="color:var(--text-muted);">
+      No movies matched your filter—or the DynamoDB catalog has not been seeded yet.
+      {% if current_user.role == 'admin' %}
+        Visit the <a href="{{ url_for('admin_dashboard') }}" style="color:var(--gold); text-decoration:underline;">Admin Console</a> to seed sample movies and showtimes.
+      {% endif %}
+    </p>
+  </div>
+{% endif %}
+
+{% if upcoming %}
+  <div class="section-header">
+    <h2>Coming Soon</h2>
+    <span class="pill pill-emerald">Pre-Schedule Preview</span>
+  </div>
+  <div class="movie-grid">
+    {% for movie in upcoming %}
+      <article class="movie-card">
+        <div class="poster" style="background: {{ movie.theme_bg }};">
+          <div class="poster-top">
+            <span class="pill">{{ movie.genre }}</span>
+            <span class="pill pill-emerald">Upcoming</span>
+          </div>
+          <div class="poster-title">{{ movie.title }}</div>
+        </div>
+        <div class="movie-body">
+          <div class="movie-meta">
+            <span>{{ movie.language }}</span> &middot;
+            <span>{{ movie.duration_int }} mins</span> &middot;
+            <span>{{ movie.rating }}</span>
+          </div>
+          <p class="movie-desc">{{ movie.description }}</p>
+          <div class="movie-footer">
+            <span style="color:var(--text-muted); font-size:0.86rem;">Cast: {{ movie.cast }}</span>
+            <a href="{{ url_for('movie_detail', movie_id=movie.movie_id) }}" class="btn btn-secondary btn-sm">Details</a>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

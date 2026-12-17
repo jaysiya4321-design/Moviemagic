@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Create Account | Movie Magic{% endblock %}
+
+{% block content %}
+<div style="max-width:490px; margin:1.5rem auto;">
+  <div class="card">
+    <h1 style="font-size:1.5rem; margin-bottom:0.35rem;">Create Your Movie Magic Account</h1>
+    <p style="color:var(--text-muted); font-size:0.92rem; margin-bottom:1.25rem;">Get personalized Smart Picks and instant digital tickets.</p>
+
+    <form method="POST" action="{{ url_for('register') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+      <div class="form-group">
+        <label for="name">Full Name</label>
+        <input type="text" id="name" name="name" required minlength="2" placeholder="Alex Rivera" />
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" name="email" required placeholder="alex@example.com" />
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.8rem;">
+        <div class="form-group">
+          <label for="city">City</label>
+          <select id="city" name="city">
+            {% for c in cities %}
+              <option value="{{ c }}">{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="favorite_genre">Favorite Genre</label>
+          <select id="favorite_genre" name="favorite_genre">
+            {% for g in genres %}
+              <option value="{{ g }}">{{ g }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="phone">Phone (Optional)</label>
+        <input type="text" id="phone" name="phone" placeholder="+1 555-0100" />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password (min 8 characters)</label>
+        <input type="password" id="password" name="password" required minlength="8" placeholder="At least 8 characters" />
+        <small id="pwStrength" style="color:var(--text-muted); font-size:0.78rem;"></small>
+      </div>
+
+      <div class="form-group">
+        <label for="confirm_password">Confirm Password</label>
+        <input type="password" id="confirm_password" name="confirm_password" required minlength="8" placeholder="Re-enter password" />
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width:100%;">Create Account</button>
+    </form>
+
+    <p style="text-align:center; font-size:0.9rem; color:var(--text-muted); margin-top:1.15rem;">
+      Already registered? <a href="{{ url_for('login') }}" style="color:var(--gold); font-weight:600;">Sign in here</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const pw = document.getElementById("password");
+  const strength = document.getElementById("pwStrength");
+  pw.addEventListener("input", () => {
+    const v = pw.value;
+    if (!v) {
+      strength.textContent = "";
+    } else if (v.length < 8) {
+      strength.textContent = "Too short (minimum 8 characters)";
+      strength.style.color = "#fca5a5";
+    } else if (/[A-Z]/.test(v) && /[0-9]/.test(v) && v.length >= 10) {
+      strength.textContent = "Strong password";
+      strength.style.color = "#6ee7b7";
+    } else {
+      strength.textContent = "Acceptable (add uppercase & numbers for stronger security)";
+      strength.style.color = "#fcd34d";
+    }
+  });
+</script>
+{% endblock %}

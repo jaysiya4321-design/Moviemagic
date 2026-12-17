@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} | Movie Magic{% endblock %}
+
+{% block content %}
+<div style="max-width:520px; margin:3rem auto; text-align:center;" class="card">
+  <span class="pill pill-crimson" style="margin-bottom:0.75rem;">HTTP {{ code }}</span>
+  <h1 style="font-size:1.8rem; margin-bottom:0.6rem;">Something went off-script</h1>
+  <p style="color:var(--text-muted); margin-bottom:1.5rem;">{{ message }}</p>
+  <a href="{{ url_for('index') }}" class="btn btn-primary">Return to Home</a>
+</div>
+{% endblock %}
